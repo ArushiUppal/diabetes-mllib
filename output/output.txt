@@ -1,0 +1,169 @@
+
+========== Tasks 1-2: load the Pima Indians Diabetes dataset into a DataFrame ==========
+root
+ |-- Pregnancies: double (nullable = true)
+ |-- Glucose: double (nullable = true)
+ |-- BloodPressure: double (nullable = true)
+ |-- SkinThickness: double (nullable = true)
+ |-- Insulin: double (nullable = true)
+ |-- BMI: double (nullable = true)
+ |-- DiabetesPedigreeFunction: double (nullable = true)
+ |-- Age: double (nullable = true)
+ |-- Outcome: double (nullable = true)
+
+Rows: 768   Columns: 9
++-----------+-------+-------------+-------------+-------+----+------------------------+----+-------+
+|Pregnancies|Glucose|BloodPressure|SkinThickness|Insulin| BMI|DiabetesPedigreeFunction| Age|Outcome|
++-----------+-------+-------------+-------------+-------+----+------------------------+----+-------+
+|        6.0|  148.0|         72.0|         35.0|    0.0|33.6|                   0.627|50.0|    1.0|
+|        1.0|   85.0|         66.0|         29.0|    0.0|26.6|                   0.351|31.0|    0.0|
+|        8.0|  183.0|         64.0|          0.0|    0.0|23.3|                   0.672|32.0|    1.0|
+|        1.0|   89.0|         66.0|         23.0|   94.0|28.1|                   0.167|21.0|    0.0|
+|        0.0|  137.0|         40.0|         35.0|  168.0|43.1|                   2.288|33.0|    1.0|
++-----------+-------+-------------+-------------+-------+----+------------------------+----+-------+
+only showing top 5 rows
+
+========== Task 3a: missing or invalid values ==========
+Literal NULLs in the file: 0
+
+Impossible zeros (physically impossible, so they really mean 'not recorded'):
+  Glucose            5  (0.7%)
+  BloodPressure     35  (4.6%)
+  SkinThickness    227  (29.6%)
+  Insulin          374  (48.7%)
+  BMI               11  (1.4%)
+
+Duplicate rows: 0
+
+Summary statistics before cleaning (look at the minimum of the columns above: it is 0):
++-------+-------+-------------+-------------+-------+----+
+|summary|Glucose|BloodPressure|SkinThickness|Insulin| BMI|
++-------+-------+-------------+-------------+-------+----+
+|    min|    0.0|          0.0|          0.0|    0.0| 0.0|
+|    50%|  117.0|         72.0|         23.0|   29.0|32.0|
+|    max|  199.0|        122.0|         99.0|  846.0|67.1|
++-------+-------+-------------+-------------+-------+----+
+
+
+========== Task 3b: handle missing values ==========
+Zeros replaced by NULL. They are filled with the MEDIAN of each column, using an Imputer stage inside
+the pipeline. The median is robust to outliers (Insulin is heavily skewed). Because the Imputer is part
+of the pipeline, it learns the medians from the TRAINING rows only, so no test information leaks in.
++-------+-------------+-------------+-------+---+
+|Glucose|BloodPressure|SkinThickness|Insulin|BMI|
++-------+-------------+-------------+-------+---+
+|      5|           35|          227|    374| 11|
++-------+-------------+-------------+-------+---+
+
+
+========== Task 3c: input features and target class ==========
+Input features (8): Pregnancies, Glucose, BloodPressure, SkinThickness, Insulin, BMI, DiabetesPedigreeFunction, Age
+Target class: Outcome  (1 = diabetic, 0 = not diabetic)
+Class counts: not diabetic = 500, diabetic = 268  (34.9% positive)
+
+========== Task 6: split into training and testing subsets (80/20, stratified) ==========
+Within each class the rows are shuffled with a fixed seed and the first 80% go to training, so both subsets
+keep the same diabetic/non-diabetic ratio and the split is exactly 80/20.
+Training rows: 614  (diabetic 34.9%)
+Testing rows:  154  (diabetic 35.1%)
+Training partitions (units of parallel work): 4
+
+========== Tasks 3d, 4, 5: the machine learning pipeline and the three classifiers ==========
+Pipeline stages:  Imputer (median)  ->  VectorAssembler  ->  StandardScaler  ->  classifier
+(Data loading and the zero-to-NULL step were done above, on the DataFrame.)
+  Logistic Regression LogisticRegression  {'maxIter': 100}
+  Decision Tree       DecisionTreeClassifier  {'maxDepth': 5}
+  Random Forest       RandomForestClassifier  {'maxDepth': 5, 'numTrees': 100}
+
+========== Tasks 7-8: train and evaluate all three models on the test set ==========
+
+--- Logistic Regression ---   confusion matrix (rows = actual, columns = predicted):
++-------+---+---+
+|Outcome|0.0|1.0|
++-------+---+---+
+|    0.0| 85| 15|
+|    1.0| 26| 28|
++-------+---+---+
+
+
+--- Decision Tree ---   confusion matrix (rows = actual, columns = predicted):
++-------+---+---+
+|Outcome|0.0|1.0|
++-------+---+---+
+|    0.0| 76| 24|
+|    1.0| 22| 32|
++-------+---+---+
+
+
+--- Random Forest ---   confusion matrix (rows = actual, columns = predicted):
++-------+---+---+
+|Outcome|0.0|1.0|
++-------+---+---+
+|    0.0| 83| 17|
+|    1.0| 25| 29|
++-------+---+---+
+
+5-fold cross-validation on the TRAINING data (weighted F1). This is a second opinion that does not
+depend on the one lucky or unlucky test split. The imputer and scaler are refit inside every fold.
+  Logistic Regression 0.7647
+  Decision Tree       0.7487
+  Random Forest       0.7547
+
+========== Task 8: performance comparison table (test set) ==========
+Model                   Accuracy  Precision     Recall         F1 Prec(diab)  Rec(diab)   F1(diab)        AUC      CV F1
+Logistic Regression       0.7338     0.7256     0.7338     0.7256     0.6512     0.5185     0.5773     0.8126     0.7647
+Decision Tree             0.7013     0.7039     0.7013     0.7025     0.5714     0.5926     0.5818     0.7690     0.7487
+Random Forest             0.7273     0.7201     0.7273     0.7216     0.6304     0.5370     0.5800     0.7987     0.7547
+
+Precision, Recall and F1 are class-weighted averages (what Spark reports by default; weighted recall equals
+accuracy). The (diab) columns are for the diabetic class alone, which matters most in screening: recall
+is the share of truly diabetic patients that the model catches.
+
+========== Task 9: best-performing model ==========
+Best on the test set (highest weighted F1, AUC as tie-break): Logistic Regression
+Best by cross-validation:                                     Logistic Regression
+
+========== What the models learned: feature importance ==========
+Logistic Regression coefficients (on standardized features; positive pushes towards 'diabetic'):
+  Glucose                      1.232
+  BMI                          0.629
+  Pregnancies                  0.396
+  DiabetesPedigreeFunction     0.201
+  Age                          0.176
+  Insulin                     -0.123
+  BloodPressure               -0.088
+  SkinThickness                0.038
+
+Decision Tree feature importance (share of the splitting power):
+  Glucose                      0.597
+  BMI                          0.176
+  Age                          0.107
+  Pregnancies                  0.052
+  Insulin                      0.047
+  BloodPressure                0.021
+  SkinThickness                0.000
+  DiabetesPedigreeFunction     0.000
+
+Random Forest feature importance (share of the splitting power):
+  Glucose                      0.422
+  Age                          0.160
+  BMI                          0.141
+  Insulin                      0.094
+  Pregnancies                  0.057
+  DiabetesPedigreeFunction     0.050
+  SkinThickness                0.041
+  BloodPressure                0.034
+
+========== Task 10: predict the diabetes status of new patients with the Logistic Regression pipeline ==========
++-------+-----------+-------+-------------+-------------+-------+----+------------------------+----+------------+----------+
+|Patient|Pregnancies|Glucose|BloodPressure|SkinThickness|Insulin|BMI |DiabetesPedigreeFunction|Age |Prediction  |P_diabetic|
++-------+-----------+-------+-------------+-------------+-------+----+------------------------+----+------------+----------+
+|A      |2.0        |92.0   |70.0         |22.0         |85.0   |24.5|0.25                    |26.0|Not diabetic|0.039     |
+|B      |6.0        |168.0  |88.0         |35.0         |0.0    |38.2|0.78                    |52.0|Diabetic    |0.898     |
+|C      |0.0        |105.0  |64.0         |20.0         |0.0    |27.0|0.3                     |23.0|Not diabetic|0.061     |
+|D      |9.0        |150.0  |90.0         |30.0         |210.0  |34.1|0.95                    |58.0|Diabetic    |0.811     |
+|E      |3.0        |125.0  |78.0         |28.0         |120.0  |31.0|0.45                    |40.0|Not diabetic|0.287     |
++-------+-----------+-------+-------------+-------------+-------+----+------------------------+----+------------+----------+
+
+These five records are invented for the demonstration. Insulin = 0 for B and C means 'not measured';
+the pipeline fills it with the training median, exactly as it did for the training data.

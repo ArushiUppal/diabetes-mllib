@@ -1,0 +1,4 @@
+Model,Accuracy,Precision,Recall,F1,Prec(diab),Rec(diab),F1(diab),AUC,CV F1
+Logistic Regression,0.7338,0.7256,0.7338,0.7256,0.6512,0.5185,0.5773,0.8126,0.7647
+Decision Tree,0.7013,0.7039,0.7013,0.7025,0.5714,0.5926,0.5818,0.769,0.7487
+Random Forest,0.7273,0.7201,0.7273,0.7216,0.6304,0.537,0.58,0.7987,0.7547
